@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>WindowsLinuxExplorer.Cli</RootNamespace>
+    <AssemblyName>wlx</AssemblyName>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WindowsLinuxExplorer.Core\WindowsLinuxExplorer.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,186 @@
+<Window
+    x:Class="WindowsLinuxExplorer.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:WindowsLinuxExplorer.App.Views"
+    xmlns:vm="using:WindowsLinuxExplorer.App.ViewModels"
+    Title="Windows Linux Explorer">
+
+    <Grid x:Name="Root" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.Resources>
+            <DataTemplate x:Key="TransferTemplate" x:DataType="vm:TransferItemViewModel">
+                <Grid Padding="4,7" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <FontIcon
+                        VerticalAlignment="Center"
+                        FontSize="15"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="{x:Bind DirectionGlyph}" />
+
+                    <StackPanel
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Spacing="1">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="{x:Bind Title}"
+                                TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Opacity="0.55"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind DirectionText}" />
+                        </StackPanel>
+                        <TextBlock
+                            Opacity="0.7"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind DetailText, Mode=OneWay}"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <ProgressBar
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}"
+                        Value="{x:Bind Percentage, Mode=OneWay}" />
+
+                    <Button
+                        Grid.Column="3"
+                        Padding="7"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnCancelTransferClick"
+                        ToolTipService.ToolTip="Cancel this transfer"
+                        Visibility="{x:Bind CancelVisibility, Mode=OneWay}">
+                        <FontIcon FontSize="11" Glyph="&#xE711;" />
+                    </Button>
+                </Grid>
+            </DataTemplate>
+        </Grid.Resources>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!--  Commands and connection status  -->
+        <Grid
+            Grid.Row="0"
+            Padding="18,14,18,10"
+            ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="HostsButton" ToolTipService.ToolTip="Saved hosts">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xE774;" />
+                        <TextBlock Text="Hosts" />
+                        <FontIcon
+                            FontSize="9"
+                            Opacity="0.6"
+                            Glyph="&#xE70D;" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout
+                            x:Name="HostsMenu"
+                            Opening="OnHostsMenuOpening"
+                            Placement="BottomEdgeAlignedLeft" />
+                    </Button.Flyout>
+                </Button>
+
+                <Button Command="{x:Bind ViewModel.AddHostCommand}" ToolTipService.ToolTip="Add a host">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xE710;" />
+                        <TextBlock Text="Add host" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    Command="{x:Bind ViewModel.DisconnectCommand}"
+                    IsEnabled="{x:Bind ViewModel.IsConnected, Mode=OneWay}"
+                    ToolTipService.ToolTip="Close the remote connection">
+                    <TextBlock Text="Disconnect" />
+                </Button>
+            </StackPanel>
+
+            <StackPanel
+                Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="8"
+                VerticalAlignment="Center">
+                <ProgressRing
+                    Width="14"
+                    Height="14"
+                    IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+
+            <Button
+                Grid.Column="2"
+                Command="{x:Bind ViewModel.ClearFinishedTransfersCommand}"
+                ToolTipService.ToolTip="Remove finished transfers from the list">
+                <TextBlock Text="Clear finished" />
+            </Button>
+        </Grid>
+
+        <!--  Dual panes  -->
+        <Grid
+            Grid.Row="1"
+            Padding="18,0,18,10"
+            ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <views:FilePaneView Pane="{x:Bind ViewModel.LocalPane}" />
+
+            <views:FilePaneView
+                Grid.Column="1"
+                Pane="{x:Bind ViewModel.RemotePane, Mode=OneWay}" />
+        </Grid>
+
+        <!--  Transfers  -->
+        <Expander
+            Grid.Row="2"
+            Margin="18,0,18,16"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            IsExpanded="{x:Bind ViewModel.HasTransfers, Mode=OneWay}">
+            <Expander.Header>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="14" Glyph="&#xE8B5;" />
+                    <TextBlock VerticalAlignment="Center" Text="Transfers" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Opacity="0.6"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="{x:Bind ViewModel.TransferCountText, Mode=OneWay}" />
+                </StackPanel>
+            </Expander.Header>
+
+            <ListView
+                MaxHeight="220"
+                ItemTemplate="{StaticResource TransferTemplate}"
+                ItemsSource="{x:Bind ViewModel.Transfers}"
+                SelectionMode="None" />
+        </Expander>
+    </Grid>
+</Window>

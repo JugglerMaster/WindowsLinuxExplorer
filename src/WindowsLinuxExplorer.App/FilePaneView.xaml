@@ -1,0 +1,351 @@
+<UserControl
+    x:Class="WindowsLinuxExplorer.App.Views.FilePaneView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:WindowsLinuxExplorer.App.Models"
+    xmlns:converters="using:WindowsLinuxExplorer.App.Converters">
+
+    <UserControl.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+        <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityInverse" Invert="True" />
+
+        <Style TargetType="Button" x:Key="PaneButtonStyle">
+            <Setter Property="Padding" Value="9,4" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="5" />
+        </Style>
+
+        <Style TargetType="TextBlock" x:Key="BreadcrumbStyle">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="FontFamily" Value="Consolas" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Border
+            x:Name="ContentRoot"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!--  Pane title and navigation  -->
+                <Grid
+                    Grid.Row="0"
+                    Padding="14,12,10,6"
+                    ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            Text="{Binding Title}"
+                            TextTrimming="CharacterEllipsis" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{Binding EntryCountText}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="2"
+                        VerticalAlignment="Center">
+                        <ProgressRing
+                            Width="16"
+                            Height="16"
+                            Margin="0,0,4,0"
+                            IsActive="{Binding IsBusy}" />
+                        <Button
+                            Padding="7"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Command="{Binding GoUpCommand}"
+                            ToolTipService.ToolTip="Up one level">
+                            <FontIcon FontSize="13" Glyph="&#xE74A;" />
+                        </Button>
+                        <Button
+                            Padding="7"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Command="{Binding RefreshCommand}"
+                            ToolTipService.ToolTip="Refresh">
+                            <FontIcon FontSize="13" Glyph="&#xE72C;" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!--  Path display: breadcrumb strip or editable text box  -->
+                <Grid
+                    Grid.Row="1"
+                    Padding="12,4,12,8"
+                    ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ScrollViewer
+                        x:Name="BreadcrumbScroll"
+                        HorizontalScrollMode="Enabled"
+                        VerticalScrollMode="Disabled"
+                        VerticalAlignment="Center"
+                        MaxHeight="28"
+                        Visibility="{Binding PathEditMode, Converter={StaticResource BoolToVisibilityInverse}}">
+                        <StackPanel
+                            x:Name="BreadcrumbStrip"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center" />
+                    </ScrollViewer>
+
+                    <TextBox
+                        x:Name="PathBox"
+                        Visibility="{Binding PathEditMode, Converter={StaticResource BoolToVisibility}}"
+                        FontFamily="Consolas"
+                        FontSize="13"
+                        KeyDown="OnPathKeyDown"
+                        Margin="0,0,6,0"
+                        Text="{Binding PathInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center">
+                        <Button
+                            Command="{Binding GoCommand}"
+                            ToolTipService.ToolTip="Open this path">
+                            <TextBlock Text="Go" />
+                        </Button>
+                        <Button
+                            Command="{Binding EditPathCommand}"
+                            ToolTipService.ToolTip="Edit the path manually"
+                            Padding="7"
+                            Background="Transparent"
+                            BorderThickness="0">
+                            <FontIcon FontSize="13" Glyph="&#xE774;" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!--  File operations  -->
+                <Grid
+                    Grid.Row="2"
+                    Padding="12,0,12,8"
+                    ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button Command="{Binding NewFolderCommand}" ToolTipService.ToolTip="Create a folder">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontSize="13" Glyph="&#xE8F4;" />
+                                <TextBlock Text="New folder" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding RenameCommand}" ToolTipService.ToolTip="Rename the selected item">
+                            <TextBlock Text="Rename" />
+                        </Button>
+                        <Button Command="{Binding DeleteCommand}" ToolTipService.ToolTip="Delete the selected item">
+                            <TextBlock Text="Delete" />
+                        </Button>
+                        <Button
+                            Command="{Binding PermissionsCommand}"
+                            ToolTipService.ToolTip="Change POSIX permissions"
+                            Visibility="{Binding SupportsPermissions, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Permissions" />
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <Button
+                            Command="{Binding TransferCommand}"
+                            ToolTipService.ToolTip="Transfer the selected item (F5)">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontSize="13" Glyph="{Binding TransferGlyph}" />
+                                <TextBlock Text="{Binding TransferLabel}" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            Command="{Binding MoveCommand}"
+                            ToolTipService.ToolTip="Move (copy and delete original) the selected item (F6)">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontSize="13" Glyph="&#xE8B3;" />
+                                <TextBlock Text="Move" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!--  Sort & hidden filter  -->
+                <Grid
+                    Grid.Row="3"
+                    Padding="12,0,12,8"
+                    ColumnSpacing="6"
+                    VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button
+                            Command="{Binding SortNameCommand}"
+                            Style="{StaticResource PaneButtonStyle}"
+                            ToolTipService.ToolTip="Sort by name">
+                            <TextBlock Text="Name" />
+                        </Button>
+                        <Button
+                            Command="{Binding SortSizeCommand}"
+                            Style="{StaticResource PaneButtonStyle}"
+                            ToolTipService.ToolTip="Sort by size">
+                            <TextBlock Text="Size" />
+                        </Button>
+                        <Button
+                            Command="{Binding SortModifiedCommand}"
+                            Style="{StaticResource PaneButtonStyle}"
+                            ToolTipService.ToolTip="Sort by modified date">
+                            <TextBlock Text="Modified" />
+                        </Button>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Opacity="0.55"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{Binding SortLabel}" />
+                    </StackPanel>
+
+                    <Button
+                        Grid.Column="1"
+                        Command="{Binding ToggleHiddenCommand}"
+                        Style="{StaticResource PaneButtonStyle}"
+                        ToolTipService.ToolTip="Toggle hidden files">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontSize="11" Glyph="&#xE774;" />
+                            <TextBlock Text="Hidden" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <!--  Entries  -->
+                <ListView
+                    x:Name="EntryList"
+                    Grid.Row="4"
+                    Padding="4,6,4,8"
+                    DoubleTapped="OnEntryDoubleTapped"
+                    HorizontalContentAlignment="Stretch"
+                    ItemsSource="{Binding Items, Mode=OneWay}"
+                    KeyDown="OnEntryKeyDown"
+                    SelectionMode="Extended" >
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="MinHeight" Value="34" />
+                            <Setter Property="Padding" Value="8,1" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="models:FileEntry">
+                            <Grid Height="30" ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="88" />
+                                    <ColumnDefinition Width="124" />
+                                </Grid.ColumnDefinitions>
+
+                                <FontIcon
+                                    VerticalAlignment="Center"
+                                    FontSize="14"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="{x:Bind Glyph}" />
+
+                                <TextBlock
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Text="{x:Bind Name}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTipService.ToolTip="{x:Bind ToolTipText}" />
+
+                                <TextBlock
+                                    Grid.Column="2"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind SizeText}" />
+
+                                <TextBlock
+                                    Grid.Column="3"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind ModifiedText}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <InfoBar
+                    x:Name="ErrorBar"
+                    Grid.Row="5"
+                    Margin="12,0,12,12"
+                    Closed="OnErrorClosed"
+                    IsClosable="True"
+                    IsOpen="{Binding HasError, Mode=OneWay}"
+                    Message="{Binding ErrorMessage, Mode=OneWay}"
+                    Severity="Error"
+                    Title="Something went wrong" />
+            </Grid>
+        </Border>
+
+        <StackPanel
+            x:Name="EmptyState"
+            MaxWidth="300"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="10"
+            Visibility="Collapsed">
+            <FontIcon
+                HorizontalAlignment="Center"
+                FontSize="34"
+                Opacity="0.45"
+                Glyph="&#xE774;" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                Style="{StaticResource SubtitleTextBlockStyle}"
+                Text="No host connected" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                Opacity="0.7"
+                Text="Choose a saved host, or add a new one, to browse its files."
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </Grid>
+</UserControl>

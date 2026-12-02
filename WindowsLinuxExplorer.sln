@@ -1,0 +1,50 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{B23F719C-7E94-4615-8740-DFC66C802B23}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WindowsLinuxExplorer.Core", "src\WindowsLinuxExplorer.Core\WindowsLinuxExplorer.Core.csproj", "{924B90FD-7FD7-462E-ABED-D3CCDD5C0E3A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WindowsLinuxExplorer.Cli", "src\WindowsLinuxExplorer.Cli\WindowsLinuxExplorer.Cli.csproj", "{4106D1D2-1EF1-49A4-B795-6660456410ED}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{2CC31A07-6311-4C15-A32D-79D89E8F3403}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WindowsLinuxExplorer.Core.Tests", "tests\WindowsLinuxExplorer.Core.Tests\WindowsLinuxExplorer.Core.Tests.csproj", "{E22B0F0D-7019-4236-BC11-BB9F5A5685A3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WindowsLinuxExplorer.App", "src\WindowsLinuxExplorer.App\WindowsLinuxExplorer.App.csproj", "{5721596A-2EDB-4896-89C9-BD25EC86DFA1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{924B90FD-7FD7-462E-ABED-D3CCDD5C0E3A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{924B90FD-7FD7-462E-ABED-D3CCDD5C0E3A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{924B90FD-7FD7-462E-ABED-D3CCDD5C0E3A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{924B90FD-7FD7-462E-ABED-D3CCDD5C0E3A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4106D1D2-1EF1-49A4-B795-6660456410ED}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4106D1D2-1EF1-49A4-B795-6660456410ED}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4106D1D2-1EF1-49A4-B795-6660456410ED}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4106D1D2-1EF1-49A4-B795-6660456410ED}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E22B0F0D-7019-4236-BC11-BB9F5A5685A3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E22B0F0D-7019-4236-BC11-BB9F5A5685A3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E22B0F0D-7019-4236-BC11-BB9F5A5685A3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E22B0F0D-7019-4236-BC11-BB9F5A5685A3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5721596A-2EDB-4896-89C9-BD25EC86DFA1}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{5721596A-2EDB-4896-89C9-BD25EC86DFA1}.Debug|Any CPU.Build.0 = Debug|x64
+		{5721596A-2EDB-4896-89C9-BD25EC86DFA1}.Release|Any CPU.ActiveCfg = Release|x64
+		{5721596A-2EDB-4896-89C9-BD25EC86DFA1}.Release|Any CPU.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{924B90FD-7FD7-462E-ABED-D3CCDD5C0E3A} = {B23F719C-7E94-4615-8740-DFC66C802B23}
+		{4106D1D2-1EF1-49A4-B795-6660456410ED} = {B23F719C-7E94-4615-8740-DFC66C802B23}
+		{E22B0F0D-7019-4236-BC11-BB9F5A5685A3} = {2CC31A07-6311-4C15-A32D-79D89E8F3403}
+		{5721596A-2EDB-4896-89C9-BD25EC86DFA1} = {B23F719C-7E94-4615-8740-DFC66C802B23}
+	EndGlobalSection
+EndGlobal
