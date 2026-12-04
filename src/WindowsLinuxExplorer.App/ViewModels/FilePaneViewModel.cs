@@ -78,8 +78,6 @@ public sealed partial class FilePaneViewModel : ObservableObject
 
     public event EventHandler? PathChanged;
 
-    public event EventHandler<bool>? ShowHiddenChanged;
-
     public event EventHandler<TransferRequestData>? TransferRequested;
 
     public event EventHandler<DropRequestData>? DropRequested;
@@ -182,7 +180,6 @@ public sealed partial class FilePaneViewModel : ObservableObject
         TryNotify(nameof(ExactlyOneSelected));
         TryNotify(nameof(SelectedCount));
         PersistShowHidden(value);
-        ShowHiddenChanged?.Invoke(this, value);
     }
 
     private void PersistShowHidden(bool value)
@@ -199,7 +196,14 @@ public sealed partial class FilePaneViewModel : ObservableObject
 
         try
         {
-            await _settings.SaveShowHiddenAsync(value).ConfigureAwait(false);
+            if (IsLocal)
+            {
+                await _settings.SaveShowHiddenLocalAsync(value).ConfigureAwait(false);
+            }
+            else
+            {
+                await _settings.SaveShowHiddenRemoteAsync(value).ConfigureAwait(false);
+            }
         }
         catch
         {

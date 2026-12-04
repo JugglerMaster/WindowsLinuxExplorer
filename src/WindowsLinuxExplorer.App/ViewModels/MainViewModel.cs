@@ -26,7 +26,6 @@ public sealed partial class MainViewModel : ObservableObject
         LocalPane = new FilePaneViewModel(new LocalFileProvider(), "This PC", dialogs, AppServices.Settings);
         LocalPane.TransferRequested += OnTransferRequested;
         LocalPane.DropRequested += OnDropRequested;
-        LocalPane.ShowHiddenChanged += OnShowHiddenChanged;
     }
 
     public ObservableCollection<HostProfile> Hosts { get; } = [];
@@ -64,11 +63,12 @@ public sealed partial class MainViewModel : ObservableObject
     {
         await ReloadHostsAsync().ConfigureAwait(true);
 
-        var showHidden = await AppServices.Settings.LoadShowHiddenAsync().ConfigureAwait(true);
-        LocalPane.SetShowHidden(showHidden);
+        var showHiddenLocal = await AppServices.Settings.LoadShowHiddenLocalAsync().ConfigureAwait(true);
+        LocalPane.SetShowHidden(showHiddenLocal);
         if (RemotePane is not null)
         {
-            RemotePane.SetShowHidden(showHidden);
+            var showHiddenRemote = await AppServices.Settings.LoadShowHiddenRemoteAsync().ConfigureAwait(true);
+            RemotePane.SetShowHidden(showHiddenRemote);
         }
 
         await LocalPane.InitializeAsync(null).ConfigureAwait(true);
@@ -114,8 +114,8 @@ public sealed partial class MainViewModel : ObservableObject
 
             RemotePane = pane;
             IsConnected = true;
-            pane.ShowHiddenChanged += OnShowHiddenChanged;
-            pane.SetShowHidden(LocalPane.ShowHidden);
+            var showHiddenRemote = await AppServices.Settings.LoadShowHiddenRemoteAsync().ConfigureAwait(true);
+            pane.SetShowHidden(showHiddenRemote);
 
             var start = string.IsNullOrWhiteSpace(profile.RemoteStartPath)
                 ? backend.HomePath
@@ -468,24 +468,11 @@ public sealed partial class MainViewModel : ObservableObject
         await LocalPane.RefreshAsync().ConfigureAwait(true);
     }
 
-    private void OnShowHiddenChanged(object? sender, bool value)
-    {
-        if (ReferenceEquals(sender, LocalPane))
-        {
-            RemotePane?.SetShowHidden(value);
-        }
-        else if (ReferenceEquals(sender, RemotePane))
-        {
-            LocalPane.SetShowHidden(value);
-        }
-    }
-
     partial void OnRemotePaneChanged(FilePaneViewModel? oldValue, FilePaneViewModel? newValue)
     {
         if (oldValue is not null)
         {
             oldValue.TransferRequested -= OnTransferRequested;
-            oldValue.ShowHiddenChanged -= OnShowHiddenChanged;
         }
 
         if (newValue is not null)
