@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--  WindowsLinuxExplorer MSI.  Builds an all-users (per-machine) installer that harvests the
+     self-contained win-x64 publish tree into %ProgramFiles%\WindowsLinuxExplorer.  Shortcuts
+     (desktop + all-users Start Menu) are installed as regular non-advertised shortcuts via the
+     advertised + DISABLEADVTSHORTCUTS pattern: shortcuts nest under the exe File component
+     (KeyPath="yes"), so the component only carries per-machine data and ICE69/ICE38/ICE43 stay
+     clean.  MSI is NOT committed to the repo - it is produced by Create-Installer.ps1 into
+     artifacts/WindowsLinuxExplorer.msi (which is gitignored).  NOTE: the preprocessor
+     variables (PayloadFiles, ProductCode, UpgradeCode) are supplied via the DefineConstants
+     property in the .wixproj.-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Windows Linux Explorer"
+           Manufacturer="Windows Linux Explorer"
+           ProductCode="$(ProductCode)"
+           UpgradeCode="$(UpgradeCode)"
+           InstallerVersion="500"
+           Language="1033"
+           Version="0.1.0"
+           Compressed="yes"
+           Scope="perMachine">
+    <!-- Icon for Add/Remove Programs + shortcuts (same image ships with the app) -->
+    <Icon Id="WindowsLinuxExplorer.exe" SourceFile="$(PayloadFiles)\Assets\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="WindowsLinuxExplorer.exe" />
+    <!-- Turn advertised shortcuts into regular non-advertised shortcuts. -->
+    <Property Id="DISABLEADVTSHORTCUTS" Value="1" />
+    <!-- Summary Information stream display fields -->
+    <SummaryInformation Description="Lightweight dual-pane SSH/SFTP file browser and transfer app" />
+    <!-- InstallLocation in Add/Remove Programs: the Windows Installer only writes this
+         uninstall-registry value when ARPINSTALLLOCATION is set (normally by a custom
+         action). Schedule a SetProperty that evaluates the same install directory after
+         CostFinalize so the value is written by the standard RegisterProduct action. -->
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" Sequence="execute" />
+
+    <!-- Payload + exe + advertised (then de-advertised) shortcuts -->
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Windows Linux Explorer">
+        <Component Id="AppComponent" Guid="{7f3f6a0e-6d54-4e2f-a1f5-1fa23b9d1f01}">
+          <File Id="WindowsLinuxExplorer.exe"
+                Source="$(PayloadFiles)\WindowsLinuxExplorer.exe"
+                Name="WindowsLinuxExplorer.exe"
+                KeyPath="yes">
+            <!-- All-users Desktop shortcut (advertised, converted to regular) -->
+            <Shortcut Id="DesktopShortcut"
+                      Name="Windows Linux Explorer"
+                      ShortName="WLEX.lnk"
+                      Description="Windows Linux Explorer"
+                      WorkingDirectory="INSTALLFOLDER"
+                      Icon="WindowsLinuxExplorer.exe"
+                      Directory="DesktopFolder"
+                      Advertise="yes" />
+            <!-- All-users Start Menu shortcut -->
+            <Shortcut Id="StartMenuShortcut"
+                      Name="Windows Linux Explorer"
+                      ShortName="WLEX.lnk"
+                      Description="Windows Linux Explorer"
+                      WorkingDirectory="INSTALLFOLDER"
+                      Icon="WindowsLinuxExplorer.exe"
+                      Directory="ProgramMenuDir"
+                      Advertise="yes" />
+          </File>
+          <!-- Remove the empty Start Menu subfolder on uninstall (the component is the exe
+               File component, which already has KeyPath="yes", so no extra KeyPath is needed). -->
+          <RemoveFolder Directory="ProgramMenuDir" On="uninstall" />
+        </Component>
+        <!-- Harvest the rest of the publish tree. -->
+        <Files Include="$(PayloadFiles)\**" Directory="INSTALLFOLDER">
+          <Exclude Files="$(PayloadFiles)\WindowsLinuxExplorer.exe" />
+          <Exclude Files="$(PayloadFiles)\**\*.pdb" />
+          <Exclude Files="$(PayloadFiles)\**\createdump.exe" />
+          <Exclude Files="$(PayloadFiles)\**\RestartAgent.exe" />
+          <Exclude Files="$(PayloadFiles)\**\workloads.*.json" />
+          <Exclude Files="$(PayloadFiles)\**\*.mui" />
+          <Exclude Files="$(PayloadFiles)\Microsoft.UI.Xaml\Assets\map.html" />
+          <Exclude Files="$(PayloadFiles)\Microsoft.UI.Xaml\Assets\NoiseAsset_256x256_PNG.png" />
+          <Exclude Files="$(PayloadFiles)\WindowsAppRuntime.png" />
+          <!-- Only en-US satellite resources are shipped: this app is en-US neutral.
+               WiX auto-detects the satellite-resource language ID for every other
+               locale folder and fails validation for locales WiX cannot parse, so
+               ALL .mui files are excluded here (the app falls back to the en-US
+               neutral Microsoft.UI.Xaml.dll, which is installed normally). -->
+        </Files>
+        <!-- Ship the en-US satellite resources explicitly (only 2 files): WindowsAppSDK
+             loads them at startup to display the en-US strings. Explicit <Directory>/<Component>/
+             <File> instead of a Files harvest so the relative en-us\ subfolder is created
+             (Files harvests flatten their files into the install root). -->
+        <Directory Id="EnUsLocaleDir" Name="en-us">
+          <Component Id="EnUsLocaleComponent" Guid="{3a7bf7d6-9aa8-4b2e-a3b0-7b1c0fe6d6c1}">
+            <File Id="Microsoft.ui.xaml.dll.mui"
+                  Source="$(PayloadFiles)\en-us\Microsoft.ui.xaml.dll.mui"
+                  Name="Microsoft.ui.xaml.dll.mui" />
+            <File Id="Microsoft.UI.Xaml.Phone.dll.mui"
+                  Source="$(PayloadFiles)\en-us\Microsoft.UI.Xaml.Phone.dll.mui"
+                  Name="Microsoft.UI.Xaml.Phone.dll.mui" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <!-- All-users Desktop (standard, empty; shortcut installed via advertised Component) -->
+    <StandardDirectory Id="DesktopFolder"></StandardDirectory>
+
+    <!-- All-users Start Menu subfolder: anchor only (component is the exe File component) -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ProgramMenuDir" Name="Windows Linux Explorer" />
+    </StandardDirectory>
+  </Package>
+</Wix>

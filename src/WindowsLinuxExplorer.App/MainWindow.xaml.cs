@@ -1,3 +1,4 @@
+using System.IO;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -20,6 +21,15 @@ public sealed partial class MainWindow : Window
         if (MicaController.IsSupported())
         {
             SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
+        }
+
+        try
+        {
+            AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
+        }
+        catch (Exception)
+        {
+            // Icon is best-effort; a missing/unreadable file should not prevent launch.
         }
 
         _dialogs.WindowHandle = WinRT.Interop.WindowNative.GetWindowHandle(this);

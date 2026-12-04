@@ -35,7 +35,10 @@ public sealed class BreadcrumbSegment
 }
 
 /// <summary>Payload for the transfer event: the selected entries and whether they move.</summary>
-public sealed record TransferRequestData(IReadOnlyList<FileEntry> Entries, bool Move);
+public sealed record TransferRequestData(IReadOnlyList<FileEntry> Entries, bool Move, string? DestinationFolder = null);
+
+/// <summary>Payload for the drop event: the dragged remote entries and the destination folder to transfer them into.</summary>
+public sealed record DropRequestData(IReadOnlyList<FileEntry> Entries, string DestinationFolder);
 
 /// <summary>One side of the dual-pane browser.</summary>
 public sealed partial class FilePaneViewModel : ObservableObject
@@ -73,6 +76,12 @@ public sealed partial class FilePaneViewModel : ObservableObject
     public event EventHandler? PathChanged;
 
     public event EventHandler<TransferRequestData>? TransferRequested;
+
+    public event EventHandler<DropRequestData>? DropRequested;
+
+    /// <summary>Called by the view when a remote entry drop is accepted into a local folder; a transfer is queued.</summary>
+    public void NotifyDrop(IReadOnlyList<FileEntry> entries, string destinationFolder)
+        => DropRequested?.Invoke(this, new DropRequestData(entries, destinationFolder));
 
     #region Observable state
 
@@ -112,6 +121,9 @@ public sealed partial class FilePaneViewModel : ObservableObject
     private string _pathInput = string.Empty;
 
     [ObservableProperty]
+    private string _filterText = string.Empty;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
     private string? _errorMessage;
 
@@ -140,7 +152,17 @@ public sealed partial class FilePaneViewModel : ObservableObject
 
     public void SetPathEditMode(bool value) => PathEditMode = value;
 
-    public void TogglePathEditMode() => SetPathEditMode(!PathEditMode);
+    public void EnterPathEditMode()
+    {
+        PathInput = CurrentPath;
+        SetPathEditMode(true);
+    }
+
+    public void ExitPathEditMode()
+    {
+        SetPathEditMode(false);
+        PathInput = CurrentPath;
+    }
 
     public void SetShowHidden(bool value)
     {
@@ -173,6 +195,18 @@ public sealed partial class FilePaneViewModel : ObservableObject
         RebuildItems();
         TryNotify(nameof(SortLabel));
         TryNotify(nameof(EntryCountText));
+    }
+
+    public void SetFilterText(string text)
+    {
+        var trimmed = text ?? string.Empty;
+        if (trimmed == FilterText)
+        {
+            return;
+        }
+
+        FilterText = trimmed;
+        RebuildItems();
     }
 
     public void SetPathInput(string value)
@@ -218,6 +252,12 @@ public sealed partial class FilePaneViewModel : ObservableObject
     private void RebuildItems()
     {
         var visible = (ShowHidden ? _allItems.Where(_ => true) : _allItems.Where(e => !e.IsHidden)).ToList();
+
+        if (!string.IsNullOrWhiteSpace(FilterText))
+        {
+            visible = visible.Where(e =>
+                e.Name.Contains(FilterText, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
 
         var directories = visible.Where(e => e.IsDirectory).ToList();
         var files = visible.Where(e => !e.IsDirectory).ToList();
@@ -336,6 +376,7 @@ public sealed partial class FilePaneViewModel : ObservableObject
 
             CurrentPath = normalized;
             PathInput = normalized;
+            PathEditMode = false;
 
             TryNotify(nameof(CanGoUp));
             PathChanged?.Invoke(this, EventArgs.Empty);
@@ -368,6 +409,44 @@ public sealed partial class FilePaneViewModel : ObservableObject
 
     public Task NavigateToBreadcrumbAsync(string path) => NavigateAsync(path);
 
+    /// <summary>Opens a file in the system's default handler. Directories navigate.</summary>
+    public async Task OpenItemAsync(FileEntry entry, CancellationToken cancellationToken = default)
+    {
+        if (entry is null)
+        {
+            return;
+        }
+
+        if (entry.IsDirectory)
+        {
+            await NavigateAsync(entry.FullPath, cancellationToken).ConfigureAwait(true);
+            return;
+        }
+
+        ErrorMessage = null;
+
+        try
+        {
+            if (IsLocal)
+            {
+                FileOpener.OpenLocal(entry.FullPath);
+            }
+            else
+            {
+                if (_provider is not RemoteFileProvider remote)
+                {
+                    throw new InvalidOperationException("The remote provider is not available.");
+                }
+
+                await FileOpener.OpenRemoteFileAsync(remote.Backend, entry, cancellationToken).ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SshException or InvalidOperationException or FileNotFoundException or ArgumentException)
+        {
+            ErrorMessage = $"Open: {ex.Message}";
+        }
+    }
+
     public void ClearError() => ErrorMessage = null;
 
     #endregion
@@ -379,9 +458,6 @@ public sealed partial class FilePaneViewModel : ObservableObject
 
     [RelayCommand]
     private Task GoUp() => GoUpAsync();
-
-    [RelayCommand]
-    private Task Go() => NavigateFromInputAsync();
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void Transfer()
@@ -400,9 +476,6 @@ public sealed partial class FilePaneViewModel : ObservableObject
             TransferRequested?.Invoke(this, new TransferRequestData(SelectedItems.ToList(), Move: true));
         }
     }
-
-    [RelayCommand]
-    private void EditPath() => SetPathEditMode(!PathEditMode);
 
     [RelayCommand]
     private void ToggleHidden() => ToggleShowHidden();

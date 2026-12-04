@@ -25,6 +25,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         LocalPane = new FilePaneViewModel(new LocalFileProvider(), "This PC", dialogs);
         LocalPane.TransferRequested += OnTransferRequested;
+        LocalPane.DropRequested += OnDropRequested;
     }
 
     public ObservableCollection<HostProfile> Hosts { get; } = [];
@@ -301,6 +302,33 @@ public sealed partial class MainViewModel : ObservableObject
         _ = QueueTransfersAsync(sender, request);
     }
 
+    private void OnDropRequested(object? sender, DropRequestData request)
+    {
+        _ = QueueDropAsync(request);
+    }
+
+    private async Task QueueDropAsync(DropRequestData request)
+    {
+        if (request.Entries.Count == 0)
+        {
+            return;
+        }
+
+        var remotePane = RemotePane;
+        if (remotePane is null || remotePane.Provider is not RemoteFileProvider)
+        {
+            await _dialogs.ShowErrorAsync(
+                "No host connected",
+                "Connect to a Linux host before transferring files.").ConfigureAwait(true);
+            return;
+        }
+
+        await QueueTransfersAsync(remotePane, new TransferRequestData(
+            request.Entries,
+            Move: false,
+            DestinationFolder: request.DestinationFolder)).ConfigureAwait(true);
+    }
+
     private async Task QueueTransfersAsync(object? sender, TransferRequestData request)
     {
         if (request.Entries.Count == 0)
@@ -335,7 +363,7 @@ public sealed partial class MainViewModel : ObservableObject
                 : (entry, new TransferRequest
                 {
                     Direction = TransferDirection.Download,
-                    LocalPath = Path.Combine(LocalPane.CurrentPath, entry.Name),
+                    LocalPath = Path.Combine(request.DestinationFolder ?? LocalPane.CurrentPath, entry.Name),
                     RemotePath = entry.FullPath,
                     Recursive = entry.IsDirectory,
                     Move = request.Move,

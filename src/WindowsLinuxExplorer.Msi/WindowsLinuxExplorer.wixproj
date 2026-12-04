@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project Sdk="WixToolset.Sdk/7.0.1">
+
+  <PropertyGroup>
+    <!-- Allow the WiX Toolset v7 to build without a per-user EULA prompt. -->
+    <AcceptEula>wix7</AcceptEula>
+    <!-- Build the MSI as a real 64-bit (x64) all-users package. -->
+    <InstallerPlatform>x64</InstallerPlatform>
+
+    <!-- The self-contained publish tree (win-x64) that the MSI should harvest. -->
+    <PayloadFiles>$(MSBuildThisFileDirectory)..\WindowsLinuxExplorer.App\bin\Release\net8.0-windows10.0.22621.0\win-x64\publish\</PayloadFiles>
+
+    <!-- Package identifiers. ProductCode must be unique per product; UpgradeCode
+         stays constant across versions of the same product. -->
+    <ProductCode>{3817fbd9-c218-4b7f-8a42-7e190fd275cd}</ProductCode>
+    <UpgradeCode>{2860C587-74FB-43AC-9620-B360408121FE}</UpgradeCode>
+
+    <!-- WiX preprocessor variables (referenced from the .wxs via $(...) syntax). -->
+    <DefineConstants>PayloadFiles=$(PayloadFiles);ProductCode=$(ProductCode);UpgradeCode=$(UpgradeCode);</DefineConstants>
+
+    <!-- The MSI is kept out of the repo: builds write to the repo root artifacts/ folder. -->
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\artifacts</OutputPath>
+  </PropertyGroup>
+
+</Project>

@@ -96,11 +96,13 @@
                     </StackPanel>
                 </Grid>
 
-                <!--  Path display: breadcrumb strip or editable text box  -->
+                <!--  Path display: breadcrumb strip or editable text box; clicking the bar starts editing  -->
                 <Grid
+                    x:Name="PathBar"
                     Grid.Row="1"
                     Padding="12,4,12,8"
-                    ColumnSpacing="6">
+                    ColumnSpacing="6"
+                    Tapped="OnPathBarTapped">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -134,17 +136,13 @@
                         Spacing="6"
                         VerticalAlignment="Center">
                         <Button
-                            Command="{Binding GoCommand}"
-                            ToolTipService.ToolTip="Open this path">
-                            <TextBlock Text="Go" />
-                        </Button>
-                        <Button
-                            Command="{Binding EditPathCommand}"
-                            ToolTipService.ToolTip="Edit the path manually"
+                            x:Name="GoButton"
+                            Click="OnGoButtonClick"
+                            ToolTipService.ToolTip="Open this path"
                             Padding="7"
                             Background="Transparent"
                             BorderThickness="0">
-                            <FontIcon FontSize="13" Glyph="&#xE774;" />
+                            <FontIcon FontSize="13" Glyph="&#xF0AF;" />
                         </Button>
                     </StackPanel>
                 </Grid>
@@ -215,6 +213,14 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <TextBox
+                            x:Name="FilterBox"
+                            Width="170"
+                            PlaceholderText="Filter files"
+                            FontFamily="Consolas"
+                            FontSize="12"
+                            KeyDown="OnFilterKeyDown"
+                            Text="{Binding FilterText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <Button
                             Command="{Binding SortNameCommand}"
                             Style="{StaticResource PaneButtonStyle}"
@@ -271,7 +277,7 @@
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="models:FileEntry">
-                            <Grid Height="30" ColumnSpacing="10">
+                            <Grid Height="30" ColumnSpacing="10" AllowDrop="True" Drop="OnItemDrop">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="24" />
                                     <ColumnDefinition Width="*" />

@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 
 using System.ComponentModel;
@@ -9,6 +10,7 @@ using WindowsLinuxExplorer.App.ViewModels;
 
 namespace WindowsLinuxExplorer.App.Views;
 
+/// <summary>One pane of the dual-pane browser.</summary>
 public sealed partial class FilePaneView : UserControl
 {
     public static readonly DependencyProperty PaneProperty = DependencyProperty.Register(
@@ -17,12 +19,19 @@ public sealed partial class FilePaneView : UserControl
         typeof(FilePaneView),
         new PropertyMetadata(null, OnPaneChanged));
 
+    private const string EntrySeparator = "\u001f";
+    private const char EntrySeparatorChar = '\u001f';
+
     private FilePaneViewModel? _paneSubscribedTo;
     private PropertyChangedEventHandler? _breadcrumbListener;
 
     public FilePaneView()
     {
         InitializeComponent();
+        EntryList.DragItemsStarting += OnDragItemsStarting;
+        EntryList.DragOver += OnEntryListDragOver;
+        EntryList.Drop += OnEntryListDrop;
+        EntryList.AllowDrop = false;
     }
 
     public FilePaneViewModel? Pane
@@ -34,16 +43,20 @@ public sealed partial class FilePaneView : UserControl
     private static void OnPaneChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var view = (FilePaneView)d;
-        view.DataContext = e.NewValue;
 
         var hasPane = e.NewValue is not null;
+        view.DataContext = e.NewValue;
         view.ContentRoot.Visibility = hasPane ? Visibility.Visible : Visibility.Collapsed;
         view.EmptyState.Visibility = hasPane ? Visibility.Collapsed : Visibility.Visible;
 
+        var pane = e.NewValue as FilePaneViewModel;
+        view.EntryList.CanDragItems = pane is not null && pane.IsRemote;
+        view.EntryList.AllowDrop = pane is not null && pane.IsLocal;
+
         view.UnsubscribePane();
-        if (e.NewValue is FilePaneViewModel changed)
+        if (pane is not null)
         {
-            view.SubscribePane(changed);
+            view.SubscribePane(pane);
             view.RebuildBreadcrumbs();
         }
     }
@@ -62,6 +75,7 @@ public sealed partial class FilePaneView : UserControl
         {
             pane.PropertyChanged -= listener;
         }
+
         EntryList.SelectionChanged -= OnSelectionChanged;
         _paneSubscribedTo = null;
         _breadcrumbListener = null;
@@ -84,17 +98,41 @@ public sealed partial class FilePaneView : UserControl
                 {
                     Text = " / ",
                     Style = (Style)Resources["BreadcrumbStyle"],
+                    IsHitTestVisible = false,
                 };
                 BreadcrumbStrip.Children.Add(separator);
             }
 
+            var targetPath = segments[i].Path;
+            // The current segment renders but is not clickable. Disabled crumbs let taps through so the bar stays editable.
             var crumb = new TextBlock
             {
                 Text = segments[i].Label,
                 Style = (Style)Resources["BreadcrumbStyle"],
-                IsHitTestVisible = false,
+                IsHitTestVisible = !segments[i].IsCurrent,
+                Opacity = segments[i].IsCurrent ? 1.0 : 0.7,
             };
+            if (!segments[i].IsCurrent)
+            {
+                crumb.Tapped += async (_, args) =>
+                {
+                    args.Handled = true;
+                    if (Pane is not null)
+                    {
+                        await Pane.NavigateToBreadcrumbAsync(targetPath);
+                    }
+                };
+            }
             BreadcrumbStrip.Children.Add(crumb);
+        }
+    }
+
+    private void OnFilterKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape)
+        {
+            e.Handled = true;
+            FilterBox.Text = string.Empty;
         }
     }
 
@@ -108,9 +146,9 @@ public sealed partial class FilePaneView : UserControl
         var entry = (e.OriginalSource as FrameworkElement)?.DataContext as FileEntry
             ?? Pane.SelectedEntry;
 
-        if (entry is { IsDirectory: true })
+        if (entry is not null)
         {
-            await Pane.NavigateAsync(entry.FullPath);
+            await Pane.OpenItemAsync(entry);
         }
     }
 
@@ -155,13 +193,99 @@ public sealed partial class FilePaneView : UserControl
         }
     }
 
+    private void OnPathBarTapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (Pane is null)
+        {
+            return;
+        }
+
+        if (IsDescendantOf(e.OriginalSource as FrameworkElement, PathBox))
+        {
+            // Clicks inside the editable box focus it but don't reset its contents.
+            return;
+        }
+
+        if (IsDescendantOf(e.OriginalSource as FrameworkElement, GoButton))
+        {
+            // The Go button handles its own clicks.
+            return;
+        }
+
+        if (Pane.PathEditMode)
+        {
+            FocusAndSelectPathBox();
+            return;
+        }
+
+        EnterEditModeAndFocus();
+    }
+
+    private async void OnGoButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (Pane is null)
+        {
+            return;
+        }
+
+        if (Pane.PathEditMode)
+        {
+            await Pane.NavigateFromInputAsync();
+            return;
+        }
+
+        EnterEditModeAndFocus();
+    }
+
     private async void OnPathKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Enter && Pane is not null)
+        if (Pane is null)
+        {
+            return;
+        }
+
+        if (e.Key == VirtualKey.Enter)
         {
             e.Handled = true;
             await Pane.NavigateFromInputAsync();
+            return;
         }
+
+        if (e.Key == VirtualKey.Escape)
+        {
+            e.Handled = true;
+            Pane.ExitPathEditMode();
+        }
+    }
+
+    private void EnterEditModeAndFocus()
+    {
+        if (Pane is null)
+        {
+            return;
+        }
+
+        Pane.EnterPathEditMode();
+        FocusAndSelectPathBox();
+    }
+
+    private void FocusAndSelectPathBox()
+    {
+        PathBox.Focus(FocusState.Programmatic);
+        PathBox.SelectAll();
+    }
+
+    private static bool IsDescendantOf(FrameworkElement? element, DependencyObject ancestor)
+    {
+        for (var current = element; current is not null; current = current.Parent as FrameworkElement)
+        {
+            if (current == ancestor)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnSelectionChanged(object sender, object args)
@@ -172,6 +296,130 @@ public sealed partial class FilePaneView : UserControl
         }
 
         Pane.SetSelection(EntryList.SelectedItems.OfType<FileEntry>());
+    }
+
+    private void OnDragItemsStarting(object sender, DragItemsStartingEventArgs e)
+    {
+        if (Pane is null || !Pane.IsRemote)
+        {
+            return;
+        }
+
+        var entries = e.Items.OfType<FileEntry>().ToArray();
+        if (entries.Length == 0)
+        {
+            return;
+        }
+
+        e.Data.SetText(string.Join('\n', entries.Select(EncodeEntry)));
+        e.Data.RequestedOperation = DataPackageOperation.Copy;
+    }
+
+    private void OnEntryListDragOver(object sender, DragEventArgs e)
+    {
+        if (Pane is null || !Pane.IsLocal)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        e.AcceptedOperation = e.DataView.Contains(StandardDataFormats.Text)
+            ? DataPackageOperation.Copy
+            : DataPackageOperation.None;
+    }
+
+    private async void OnEntryListDrop(object sender, DragEventArgs e)
+    {
+        if (Pane is null || !Pane.IsLocal)
+        {
+            return;
+        }
+
+        if (!e.DataView.Contains(StandardDataFormats.Text))
+        {
+            return;
+        }
+
+        var deferral = e.GetDeferral();
+        var text = await e.DataView.GetTextAsync();
+        deferral.Complete();
+
+        var entries = DecodePayload(text);
+        e.AcceptedOperation = DataPackageOperation.Copy;
+
+        if (entries.Count > 0)
+        {
+            e.Handled = true;
+            RaiseDropRequested(entries, Pane.CurrentPath);
+        }
+    }
+
+    private async void OnItemDrop(object sender, DragEventArgs e)
+    {
+        if (Pane is null || !Pane.IsLocal)
+        {
+            return;
+        }
+
+        // Only directories consume the drop here; files bubble to the ListView handler and land in the current folder.
+        if (sender is not FrameworkElement item || item.DataContext is not FileEntry entry || !entry.IsDirectory)
+        {
+            return;
+        }
+
+        if (!e.DataView.Contains(StandardDataFormats.Text))
+        {
+            return;
+        }
+
+        var deferral = e.GetDeferral();
+        var text = await e.DataView.GetTextAsync();
+        deferral.Complete();
+
+        var entries = DecodePayload(text);
+        e.AcceptedOperation = DataPackageOperation.Copy;
+
+        if (entries.Count > 0)
+        {
+            e.Handled = true;
+            RaiseDropRequested(entries, entry.FullPath);
+        }
+    }
+
+    private void RaiseDropRequested(IReadOnlyList<FileEntry> entries, string destinationFolder)
+    {
+        Pane?.NotifyDrop(entries, destinationFolder);
+    }
+
+    private static string EncodeEntry(FileEntry entry) =>
+        string.Join(EntrySeparator, entry.FullPath, entry.Name, entry.IsDirectory ? "1" : "0");
+
+    private static IReadOnlyList<FileEntry> DecodePayload(string text)
+    {
+        var entries = new List<FileEntry>();
+
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = line.Split(EntrySeparatorChar);
+            if (parts.Length != 3)
+            {
+                continue;
+            }
+
+            if (parts[2] is not ("0" or "1"))
+            {
+                continue;
+            }
+
+            entries.Add(new FileEntry
+            {
+                FullPath = parts[0],
+                Name = parts[1],
+                IsDirectory = parts[2] == "1",
+            });
+        }
+
+        return entries;
     }
 
     private void OnErrorClosed(InfoBar sender, InfoBarClosedEventArgs args) => Pane?.ClearError();
