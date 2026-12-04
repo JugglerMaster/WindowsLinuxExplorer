@@ -72,11 +72,6 @@
                         Orientation="Horizontal"
                         Spacing="2"
                         VerticalAlignment="Center">
-                        <ProgressRing
-                            Width="16"
-                            Height="16"
-                            Margin="0,0,4,0"
-                            IsActive="{Binding IsBusy}" />
                         <Button
                             Padding="7"
                             Background="Transparent"
@@ -246,16 +241,17 @@
                             Text="{Binding SortLabel}" />
                     </StackPanel>
 
-                    <Button
+                    <ToggleButton
                         Grid.Column="1"
                         Command="{Binding ToggleHiddenCommand}"
+                        IsChecked="{Binding ShowHidden, Mode=OneWay}"
                         Style="{StaticResource PaneButtonStyle}"
                         ToolTipService.ToolTip="Toggle hidden files">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon FontSize="11" Glyph="&#xE774;" />
                             <TextBlock Text="Hidden" />
                         </StackPanel>
-                    </Button>
+                    </ToggleButton>
                 </Grid>
 
                 <!--  Entries  -->

@@ -16,5 +16,7 @@ public static class AppServices
 
     public static TransferQueue Transfers { get; } = new(maxConcurrency: 2);
 
+    public static SettingsStore Settings { get; } = new();
+
     public static string AppDataDirectory => DefaultPaths.AppDataDirectory;
 }

@@ -23,9 +23,10 @@ public sealed partial class MainViewModel : ObservableObject
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
 
-        LocalPane = new FilePaneViewModel(new LocalFileProvider(), "This PC", dialogs);
+        LocalPane = new FilePaneViewModel(new LocalFileProvider(), "This PC", dialogs, AppServices.Settings);
         LocalPane.TransferRequested += OnTransferRequested;
         LocalPane.DropRequested += OnDropRequested;
+        LocalPane.ShowHiddenChanged += OnShowHiddenChanged;
     }
 
     public ObservableCollection<HostProfile> Hosts { get; } = [];
@@ -46,7 +47,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isBusy;
 
     [ObservableProperty]
-    private string _statusMessage = "Select a host to connect, or add one.";
+    private string _statusMessage = "No host connected.";
 
     public bool HasRemotePane => RemotePane is not null;
 
@@ -62,6 +63,14 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task InitializeAsync()
     {
         await ReloadHostsAsync().ConfigureAwait(true);
+
+        var showHidden = await AppServices.Settings.LoadShowHiddenAsync().ConfigureAwait(true);
+        LocalPane.SetShowHidden(showHidden);
+        if (RemotePane is not null)
+        {
+            RemotePane.SetShowHidden(showHidden);
+        }
+
         await LocalPane.InitializeAsync(null).ConfigureAwait(true);
     }
 
@@ -100,10 +109,13 @@ public sealed partial class MainViewModel : ObservableObject
             var pane = new FilePaneViewModel(
                 new RemoteFileProvider(backend),
                 backend.Options.Describe(),
-                _dialogs);
+                _dialogs,
+                AppServices.Settings);
 
             RemotePane = pane;
             IsConnected = true;
+            pane.ShowHiddenChanged += OnShowHiddenChanged;
+            pane.SetShowHidden(LocalPane.ShowHidden);
 
             var start = string.IsNullOrWhiteSpace(profile.RemoteStartPath)
                 ? backend.HomePath
@@ -166,7 +178,7 @@ public sealed partial class MainViewModel : ObservableObject
         AppServices.Transfers.CancelAll();
         RemotePane = null;
         IsConnected = false;
-        StatusMessage = "Disconnected.";
+        StatusMessage = "No host connected.";
     }
 
     [RelayCommand]
@@ -456,11 +468,24 @@ public sealed partial class MainViewModel : ObservableObject
         await LocalPane.RefreshAsync().ConfigureAwait(true);
     }
 
+    private void OnShowHiddenChanged(object? sender, bool value)
+    {
+        if (ReferenceEquals(sender, LocalPane))
+        {
+            RemotePane?.SetShowHidden(value);
+        }
+        else if (ReferenceEquals(sender, RemotePane))
+        {
+            LocalPane.SetShowHidden(value);
+        }
+    }
+
     partial void OnRemotePaneChanged(FilePaneViewModel? oldValue, FilePaneViewModel? newValue)
     {
         if (oldValue is not null)
         {
             oldValue.TransferRequested -= OnTransferRequested;
+            oldValue.ShowHiddenChanged -= OnShowHiddenChanged;
         }
 
         if (newValue is not null)

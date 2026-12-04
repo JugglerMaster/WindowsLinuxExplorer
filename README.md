@@ -101,6 +101,14 @@ It publishes the app, harvests the `publish/` tree (excluding `.pdb`, `createdum
 └── artifacts/                       # gitignored; produced MSI lands here
 ```
 
+## Screenshots
+
+![Main window](Screenshots/Main.png)
+
+![Add a host](Screenshots/Add Host.png)
+
+![Connecting](Screenshots/Connect.png)
+
 ## Notes
 
 - The app's icons are generated (`assets/icon/generate_icon.py`) and committed as `Assets/app.ico` — they are **not** part of the repo-supplied files.
@@ -109,4 +117,4 @@ It publishes the app, harvests the `publish/` tree (excluding `.pdb`, `createdum
 
 ## License
 
-TBD
+MIT - see [LICENSE](LICENSE).

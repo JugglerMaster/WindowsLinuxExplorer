@@ -19,6 +19,7 @@ public static class DefaultPaths
     public static string LogDirectory => Path.Combine(AppDataDirectory, "logs");
 
     public static string LogFile => Path.Combine(LogDirectory, "app.log");
+    public static string SettingsFile => Path.Combine(AppDataDirectory, "settings.json");
 
     public static string OpenSshDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.System),

@@ -3,6 +3,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WindowsLinuxExplorer.Core.Ssh;
+using WindowsLinuxExplorer.Core.Storage;
 
 using WindowsLinuxExplorer.App.Models;
 using WindowsLinuxExplorer.App.Providers;
@@ -45,13 +46,15 @@ public sealed partial class FilePaneViewModel : ObservableObject
 {
     private readonly IFileProvider _provider;
     private readonly IDialogService _dialogs;
+    private readonly SettingsStore? _settings;
     private CancellationTokenSource? _navigation;
     private List<FileEntry> _allItems = [];
 
-    public FilePaneViewModel(IFileProvider provider, string title, IDialogService dialogs)
+    public FilePaneViewModel(IFileProvider provider, string title, IDialogService dialogs, SettingsStore? settings = null)
     {
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
+        _settings = settings;
         Title = title;
     }
 
@@ -74,6 +77,8 @@ public sealed partial class FilePaneViewModel : ObservableObject
     public string MoveGlyph => "";
 
     public event EventHandler? PathChanged;
+
+    public event EventHandler<bool>? ShowHiddenChanged;
 
     public event EventHandler<TransferRequestData>? TransferRequested;
 
@@ -176,6 +181,30 @@ public sealed partial class FilePaneViewModel : ObservableObject
         TryNotify(nameof(HasSelection));
         TryNotify(nameof(ExactlyOneSelected));
         TryNotify(nameof(SelectedCount));
+        PersistShowHidden(value);
+        ShowHiddenChanged?.Invoke(this, value);
+    }
+
+    private void PersistShowHidden(bool value)
+    {
+        _ = PersistShowHiddenAsync(value);
+    }
+
+    private async Task PersistShowHiddenAsync(bool value)
+    {
+        if (_settings is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _settings.SaveShowHiddenAsync(value).ConfigureAwait(false);
+        }
+        catch
+        {
+            // A failed preference write must not disrupt the UI.
+        }
     }
 
     public void ToggleShowHidden() => SetShowHidden(!ShowHidden);
