@@ -1,5 +1,6 @@
 # Windows Linux Explorer
 
+![Main window](Screenshots/Main.png) 
 A lightweight, easy-to-understand Windows 11 WinUI 3 app for browsing and transferring files over SSH/SFTP — dual-pane, with a clean, flat, low-ceremony UI.
 
 > **Note:** This was inspired by WinSCP, but rebuilt to be lightweight and easy to understand. Where a heavy tool packs dozens of panels, window-docking layouts and overlays, this one stays minimal — a browse-left / browse-right layout with a small, plain-English surface. The goal is that opening it and immediately knowing what everything does, with no manual to guess.
@@ -100,14 +101,6 @@ It publishes the app, harvests the `publish/` tree (excluding `.pdb`, `createdum
 ├── Run-WindowsLinuxExplorer.ps1     # build + launch the app
 └── artifacts/                       # gitignored; produced MSI lands here
 ```
-
-## Screenshots
-
-![Main window](Screenshots/Main.png)
-
-![Add a host](Screenshots/Add Host.png)
-
-![Connecting](Screenshots/Connect.png)
 
 ## Notes
 
