@@ -50,8 +50,8 @@ public sealed partial class FilePaneView : UserControl
         view.EmptyState.Visibility = hasPane ? Visibility.Collapsed : Visibility.Visible;
 
         var pane = e.NewValue as FilePaneViewModel;
-        view.EntryList.CanDragItems = pane is not null && pane.IsRemote;
-        view.EntryList.AllowDrop = pane is not null && pane.IsLocal;
+        view.EntryList.CanDragItems = pane is not null;
+        view.EntryList.AllowDrop = pane is not null;
 
         view.UnsubscribePane();
         if (pane is not null)
@@ -300,7 +300,7 @@ public sealed partial class FilePaneView : UserControl
 
     private void OnDragItemsStarting(object sender, DragItemsStartingEventArgs e)
     {
-        if (Pane is null || !Pane.IsRemote)
+        if (Pane is null)
         {
             return;
         }
@@ -317,38 +317,51 @@ public sealed partial class FilePaneView : UserControl
 
     private void OnEntryListDragOver(object sender, DragEventArgs e)
     {
-        if (Pane is null || !Pane.IsLocal)
+        if (Pane is null)
         {
             e.AcceptedOperation = DataPackageOperation.None;
             return;
         }
 
+        if (Pane.IsLocal)
+        {
+            // The local pane only accepts drags produced by this app (remote files -> download).
+            e.AcceptedOperation = e.DataView.Contains(StandardDataFormats.Text)
+                ? DataPackageOperation.Copy
+                : DataPackageOperation.None;
+            return;
+        }
+
+        // The remote pane accepts drags produced by this app and file-explorer file drops (-> upload).
         e.AcceptedOperation = e.DataView.Contains(StandardDataFormats.Text)
+            || e.DataView.Contains(StandardDataFormats.StorageItems)
             ? DataPackageOperation.Copy
             : DataPackageOperation.None;
     }
 
     private async void OnEntryListDrop(object sender, DragEventArgs e)
     {
-        if (Pane is null || !Pane.IsLocal)
-        {
-            return;
-        }
-
-        if (!e.DataView.Contains(StandardDataFormats.Text))
+        if (Pane is null)
         {
             return;
         }
 
         var deferral = e.GetDeferral();
-        var text = await e.DataView.GetTextAsync();
+        IReadOnlyList<FileEntry> entries;
+        try
+        {
+            entries = await ReadDropEntriesAsync(e.DataView, Pane.IsLocal);
+        }
+        catch
+        {
+            deferral.Complete();
+            return;
+        }
         deferral.Complete();
-
-        var entries = DecodePayload(text);
-        e.AcceptedOperation = DataPackageOperation.Copy;
 
         if (entries.Count > 0)
         {
+            e.AcceptedOperation = DataPackageOperation.Copy;
             e.Handled = true;
             RaiseDropRequested(entries, Pane.CurrentPath);
         }
@@ -356,7 +369,7 @@ public sealed partial class FilePaneView : UserControl
 
     private async void OnItemDrop(object sender, DragEventArgs e)
     {
-        if (Pane is null || !Pane.IsLocal)
+        if (Pane is null)
         {
             return;
         }
@@ -367,20 +380,22 @@ public sealed partial class FilePaneView : UserControl
             return;
         }
 
-        if (!e.DataView.Contains(StandardDataFormats.Text))
+        var deferral = e.GetDeferral();
+        IReadOnlyList<FileEntry> entries;
+        try
         {
+            entries = await ReadDropEntriesAsync(e.DataView, Pane.IsLocal);
+        }
+        catch
+        {
+            deferral.Complete();
             return;
         }
-
-        var deferral = e.GetDeferral();
-        var text = await e.DataView.GetTextAsync();
         deferral.Complete();
-
-        var entries = DecodePayload(text);
-        e.AcceptedOperation = DataPackageOperation.Copy;
 
         if (entries.Count > 0)
         {
+            e.AcceptedOperation = DataPackageOperation.Copy;
             e.Handled = true;
             RaiseDropRequested(entries, entry.FullPath);
         }
@@ -393,6 +408,59 @@ public sealed partial class FilePaneView : UserControl
 
     private static string EncodeEntry(FileEntry entry) =>
         string.Join(EntrySeparator, entry.FullPath, entry.Name, entry.IsDirectory ? "1" : "0");
+
+    private static async Task<IReadOnlyList<FileEntry>> ReadDropEntriesAsync(Windows.ApplicationModel.DataTransfer.DataPackageView dataView, bool isLocalPane)
+    {
+        // Internal drag payload (encoded FileEntry lines).
+        if (dataView.Contains(StandardDataFormats.Text))
+        {
+            var text = await dataView.GetTextAsync();
+            var decoded = DecodePayload(text);
+            if (decoded.Count > 0)
+            {
+                return decoded;
+            }
+        }
+
+        // Explorer file drop (remote pane only): upload the dropped paths.
+        if (!isLocalPane && dataView.Contains(StandardDataFormats.StorageItems))
+        {
+            try
+            {
+                var items = await dataView.GetStorageItemsAsync();
+                var entries = new List<FileEntry>();
+
+                foreach (var item in items)
+                {
+                    var path = item.Path;
+                    if (string.IsNullOrWhiteSpace(path))
+                    {
+                        continue;
+                    }
+
+                    var normalized = path.TrimEnd('\\', '/');
+                    var name = Path.GetFileName(normalized);
+                    entries.Add(new FileEntry
+                    {
+                        FullPath = path,
+                        Name = name,
+                        IsDirectory = Directory.Exists(path),
+                    });
+                }
+
+                if (entries.Count > 0)
+                {
+                    return entries;
+                }
+            }
+            catch
+            {
+                // Fall through to the empty result.
+            }
+        }
+
+        return [];
+    }
 
     private static IReadOnlyList<FileEntry> DecodePayload(string text)
     {

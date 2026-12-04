@@ -316,10 +316,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void OnDropRequested(object? sender, DropRequestData request)
     {
-        _ = QueueDropAsync(request);
+        // Remote pane raised the drop: the drag source is the local side -> upload.
+        // Local pane raised the drop: the drag source is the remote side -> download.
+        var isUpload = !ReferenceEquals(sender, LocalPane);
+        _ = QueueDropAsync(request, isUpload);
     }
 
-    private async Task QueueDropAsync(DropRequestData request)
+    private async Task QueueDropAsync(DropRequestData request, bool isUpload)
     {
         if (request.Entries.Count == 0)
         {
@@ -338,10 +341,10 @@ public sealed partial class MainViewModel : ObservableObject
         await QueueTransfersAsync(remotePane, new TransferRequestData(
             request.Entries,
             Move: false,
-            DestinationFolder: request.DestinationFolder)).ConfigureAwait(true);
+            DestinationFolder: request.DestinationFolder), isUpload: isUpload).ConfigureAwait(true);
     }
 
-    private async Task QueueTransfersAsync(object? sender, TransferRequestData request)
+    private async Task QueueTransfersAsync(object? sender, TransferRequestData request, bool isUpload = false)
     {
         if (request.Entries.Count == 0)
         {
@@ -356,7 +359,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        var isLocalSender = ReferenceEquals(sender, LocalPane);
+        var isLocalSender = isUpload || ReferenceEquals(sender, LocalPane);
         var pending = new List<TransferRequest>();
 
         // Materialize one destination path per selected entry.
@@ -368,7 +371,7 @@ public sealed partial class MainViewModel : ObservableObject
                 {
                     Direction = TransferDirection.Upload,
                     LocalPath = entry.FullPath,
-                    RemotePath = RemotePath.Combine(RemotePane.CurrentPath, entry.Name),
+                    RemotePath = RemotePath.Combine(request.DestinationFolder ?? RemotePane.CurrentPath, entry.Name),
                     Recursive = entry.IsDirectory,
                     Move = request.Move,
                 })
@@ -473,11 +476,13 @@ public sealed partial class MainViewModel : ObservableObject
         if (oldValue is not null)
         {
             oldValue.TransferRequested -= OnTransferRequested;
+            oldValue.DropRequested -= OnDropRequested;
         }
 
         if (newValue is not null)
         {
             newValue.TransferRequested += OnTransferRequested;
+            newValue.DropRequested += OnDropRequested;
         }
     }
 }
