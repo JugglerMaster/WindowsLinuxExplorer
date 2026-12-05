@@ -15,7 +15,7 @@
            UpgradeCode="$(UpgradeCode)"
            InstallerVersion="500"
            Language="1033"
-           Version="0.2.0"
+           Version="0.2.1"
            Compressed="yes"
            Scope="perMachine">
     <!-- Icon for Add/Remove Programs + shortcuts (same image ships with the app) -->
