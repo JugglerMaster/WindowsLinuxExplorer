@@ -15,9 +15,10 @@
            UpgradeCode="$(UpgradeCode)"
            InstallerVersion="500"
            Language="1033"
-           Version="0.2.1"
+           Version="0.2.2"
            Compressed="yes"
            Scope="perMachine">
+    <MediaTemplate EmbedCab="yes" />
     <!-- Icon for Add/Remove Programs + shortcuts (same image ships with the app) -->
     <Icon Id="WindowsLinuxExplorer.exe" SourceFile="$(PayloadFiles)\Assets\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="WindowsLinuxExplorer.exe" />
