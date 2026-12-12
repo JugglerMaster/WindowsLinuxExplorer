@@ -6,16 +6,16 @@
      (KeyPath="yes"), so the component only carries per-machine data and ICE69/ICE38/ICE43 stay
      clean.  MSI is NOT committed to the repo - it is produced by Create-Installer.ps1 into
      artifacts/WindowsLinuxExplorer.msi (which is gitignored).  NOTE: the preprocessor
-     variables (PayloadFiles, ProductCode, UpgradeCode) are supplied via the DefineConstants
-     property in the .wixproj.-->
+     variables (PayloadFiles, UpgradeCode) are supplied via the DefineConstants property in
+     the .wixproj.  The ProductCode is deliberately not pinned: WiX generates a fresh one
+     per build so MajorUpgrade can replace older versions (see below).-->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Windows Linux Explorer"
            Manufacturer="Windows Linux Explorer"
-           ProductCode="$(ProductCode)"
            UpgradeCode="$(UpgradeCode)"
            InstallerVersion="500"
            Language="1033"
-           Version="0.2.2"
+           Version="0.3.0"
            Compressed="yes"
            Scope="perMachine">
     <MediaTemplate EmbedCab="yes" />
@@ -31,6 +31,16 @@
          action). Schedule a SetProperty that evaluates the same install directory after
          CostFinalize so the value is written by the standard RegisterProduct action. -->
     <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" Sequence="execute" />
+
+    <!-- Major upgrade handling: every build gets a fresh auto-generated ProductCode (none
+         is pinned in the .wixproj), so a newer version of this product is located via the
+         constant UpgradeCode and the previously installed version is removed by
+         RemoveExistingProducts instead of installing alongside it.  Installing an older
+         version over a newer one is blocked (the message below is shown instead).
+         RemoveExistingProducts runs after InstallInitialize, so if the upgrade fails the
+         previously installed version is rolled back rather than left uninstalled. -->
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of [ProductName] is already installed. Setup will now exit." />
 
     <!-- Payload + exe + advertised (then de-advertised) shortcuts -->
     <StandardDirectory Id="ProgramFiles6432Folder">

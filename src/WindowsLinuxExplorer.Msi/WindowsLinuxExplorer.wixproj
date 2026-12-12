@@ -10,13 +10,18 @@
     <!-- The self-contained publish tree (win-x64) that the MSI should harvest. -->
     <PayloadFiles>$(MSBuildThisFileDirectory)..\WindowsLinuxExplorer.App\bin\Release\net8.0-windows10.0.22621.0\win-x64\publish\</PayloadFiles>
 
-    <!-- Package identifiers. ProductCode must be unique per product; UpgradeCode
-         stays constant across versions of the same product. -->
-    <ProductCode>{3817fbd9-c218-4b7f-8a42-7e190fd275cd}</ProductCode>
+    <!-- Package identifiers. Do NOT pin the ProductCode: WiX auto-generates a fresh
+         ProductCode on every build (the .wxs Package element omits it on purpose),
+         which is what lets MajorUpgrade replace previously installed versions.
+         Windows Installer pins a product's ProductVersion to its registered
+         ProductCode, so reusing one ProductCode with a bumped Version fails with
+         error 1638 ("Another version of this product is already installed").
+         The UpgradeCode stays constant across versions of the same product - it is
+         how FindRelatedProducts locates the old install to remove. -->
     <UpgradeCode>{2860C587-74FB-43AC-9620-B360408121FE}</UpgradeCode>
 
     <!-- WiX preprocessor variables (referenced from the .wxs via $(...) syntax). -->
-    <DefineConstants>PayloadFiles=$(PayloadFiles);ProductCode=$(ProductCode);UpgradeCode=$(UpgradeCode);</DefineConstants>
+    <DefineConstants>PayloadFiles=$(PayloadFiles);UpgradeCode=$(UpgradeCode);</DefineConstants>
 
     <!-- The MSI is kept out of the repo: builds write to the repo root artifacts/ folder. -->
     <OutputPath>$(MSBuildThisFileDirectory)..\..\artifacts</OutputPath>
